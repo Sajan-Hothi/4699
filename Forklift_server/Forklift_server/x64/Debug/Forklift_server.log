@@ -1,3 +1,4 @@
 ﻿  Source.cpp
-C:\Users\shoth\OneDrive\Desktop\Forklift Server\Forklift_server\Source.cpp(99,45): warning C4267: 'argument': conversion from 'size_t' to 'int', possible loss of data
+C:\Users\shoth\OneDrive\Desktop\Forklift Server\Forklift_server\Source.cpp(125,51): warning C4267: 'argument': conversion from 'size_t' to 'int', possible loss of data
+C:\Users\shoth\OneDrive\Desktop\Forklift Server\Forklift_server\Source.cpp(133,49): warning C4267: 'argument': conversion from 'size_t' to 'int', possible loss of data
   Forklift_server.vcxproj -> C:\Users\shoth\OneDrive\Desktop\Forklift Server\Forklift_server\x64\Debug\Forklift_server.exe

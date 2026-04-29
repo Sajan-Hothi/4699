@@ -1,107 +1,150 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <thread>
+#include <atomic>
 
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <windows.h>
 
 #include "opencv2/opencv.hpp"
 
 #pragma comment(lib, "ws2_32.lib")
 #pragma comment(lib, "opencv_world4100d.lib") // Debug
 
-int main()
+std::atomic<bool> running(true);
+
+SOCKET connect_to_pi(std::string ip, int port)
 {
-    std::string pi_ip = "192.168.137.219"; // change to Pi IP
-    int port = 4618;
+    SOCKET sock = socket(AF_INET, SOCK_STREAM, 0);
 
-    WSADATA wsaData;
-    SOCKET sock;
     sockaddr_in server_addr;
-
-    WSAStartup(MAKEWORD(2, 2), &wsaData);
-
-    sock = socket(AF_INET, SOCK_STREAM, 0);
-
     server_addr.sin_family = AF_INET;
     server_addr.sin_port = htons(port);
-    inet_pton(AF_INET, pi_ip.c_str(), &server_addr.sin_addr);
+    inet_pton(AF_INET, ip.c_str(), &server_addr.sin_addr);
 
-    std::cout << "Connecting to Pi...\n";
+    std::cout << "Connecting to Pi on port " << port << "...\n";
 
     if (connect(sock, (sockaddr*)&server_addr, sizeof(server_addr)) < 0)
     {
-        std::cout << "Connection failed\n";
-        closesocket(sock);
-        WSACleanup();
-        return -1;
+        std::cout << "Connection failed on port " << port << "\n";
+        return INVALID_SOCKET;
     }
 
-    std::cout << "Connected!\n";
-    std::cout << "Hold w/a/s/d to move, release to stop, q to quit\n";
+    std::cout << "Connected on port " << port << "\n";
+    return sock;
+}
 
-    while (true)
+void camera_thread(SOCKET cam_sock)
+{
+    while (running)
     {
-        // ---------- RECEIVE IMAGE SIZE ----------
         int img_size = 0;
-        int bytes = recv(sock, (char*)&img_size, sizeof(int), 0);
+        int bytes = recv(cam_sock, (char*)&img_size, sizeof(int), 0);
 
         if (bytes <= 0)
         {
-            std::cout << "Disconnected\n";
+            std::cout << "Camera disconnected\n";
+            running = false;
             break;
         }
 
         if (img_size <= 0 || img_size > 10000000)
         {
             std::cout << "Bad image size: " << img_size << std::endl;
+            running = false;
             break;
         }
 
-        // ---------- RECEIVE IMAGE DATA ----------
         std::vector<uchar> buffer(img_size);
 
         int total = 0;
-        while (total < img_size)
+        while (total < img_size && running)
         {
-            int r = recv(sock, (char*)buffer.data() + total, img_size - total, 0);
+            int r = recv(cam_sock, (char*)buffer.data() + total, img_size - total, 0);
 
             if (r <= 0)
             {
                 std::cout << "Image receive failed\n";
-                closesocket(sock);
-                WSACleanup();
-                return -1;
+                running = false;
+                break;
             }
 
             total += r;
         }
 
-        // ---------- SHOW IMAGE ----------
+        if (!running)
+            break;
+
         cv::Mat frame = cv::imdecode(buffer, cv::IMREAD_COLOR);
 
         if (!frame.empty())
-        {
             cv::imshow("Forklift Camera Feed", frame);
-        }
 
-        // ---------- SEND KEY COMMAND ----------
-        char key = (char)cv::waitKey(30);
+        cv::waitKey(1);
+    }
+}
 
-        if (key == 'q')
-            break;
+int main()
+{
+    std::string pi_ip = "192.168.137.219"; // change to Pi IP
 
-        // Sends repeated commands while key is held.
-        // When released, it sends nothing, and Pi timeout stops the motors.
-        if (key == 'w' || key == 'a' || key == 's' || key == 'd' || key == 'x')
+    WSADATA wsaData;
+    WSAStartup(MAKEWORD(2, 2), &wsaData);
+
+    SOCKET cmd_sock = connect_to_pi(pi_ip, 4618);
+    if (cmd_sock == INVALID_SOCKET)
+        return -1;
+
+    SOCKET cam_sock = connect_to_pi(pi_ip, 4619);
+    if (cam_sock == INVALID_SOCKET)
+        return -1;
+
+    std::thread camThread(camera_thread, cam_sock);
+
+    std::cout << "Hold w/a/s/d to move. Release stops by Pi timeout. q to quit.\n";
+
+    while (running)
+    {
+        char cmd = 0;
+
+        if (GetAsyncKeyState('W') & 0x8000)
+            cmd = 'w';
+        else if (GetAsyncKeyState('A') & 0x8000)
+            cmd = 'a';
+        else if (GetAsyncKeyState('S') & 0x8000)
+            cmd = 's';
+        else if (GetAsyncKeyState('D') & 0x8000)
+            cmd = 'd';
+        else if (GetAsyncKeyState('X') & 0x8000)
+            cmd = 'x';
+        else if (GetAsyncKeyState('Q') & 0x8000)
         {
-            std::string cmd(1, key);
-            send(sock, cmd.c_str(), cmd.size(), 0);
-            std::cout << "Sent: " << cmd << std::endl;
+            std::string quit = "q";
+            send(cmd_sock, quit.c_str(), quit.size(), 0);
+            running = false;
+            break;
         }
+
+        if (cmd != 0)
+        {
+            std::string msg(1, cmd);
+            send(cmd_sock, msg.c_str(), msg.size(), 0);
+        }
+
+        Sleep(10); // command rate
     }
 
-    closesocket(sock);
+    running = false;
+
+    closesocket(cmd_sock);
+    closesocket(cam_sock);
+
+    if (camThread.joinable())
+        camThread.join();
+
+    cv::destroyAllWindows();
     WSACleanup();
 
     return 0;
