@@ -25,7 +25,7 @@
 
 // ---------- DRIVE SPEEDS ----------
 #define DRIVE_SPEED  120
-#define TURN_SPEED    55
+#define TURN_SPEED    65
 
 // ---------- SEQUENCE TUNING ----------
 #define PICKUP_DRIVE_MS    500  // forward scoop duration
@@ -129,7 +129,7 @@ void CMotor::depositSequence()
 
 
     forward();
-    std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+    std::this_thread::sleep_for(std::chrono::milliseconds(1600));
     stop();
 
     std::cout << "Deposit: backing out\n";

@@ -1,5 +1,5 @@
 # depslib dependency file v1.0
-1778272935 source:/home/sajan/Desktop/4699/Forklift_Server/main.cpp
+1779388501 source:/home/sajan/Desktop/4699/Forklift_Server/main.cpp
 	"Server.h"
 	"Motor.h"
 	"Aruco.h"
@@ -17,7 +17,7 @@
 	<thread>
 	<opencv2/opencv.hpp>
 
-1778882675 source:/home/sajan/Desktop/4699/Forklift_Server/Server.cpp
+1779312178 source:/home/sajan/Desktop/4699/Forklift_Server/Server.cpp
 	"Server.h"
 	<iostream>
 	<unistd.h>
@@ -27,7 +27,7 @@
 
 1778189895 /home/sajan/Desktop/4699/Forklift_Server/Motor.h
 
-1778883126 source:/home/sajan/Desktop/4699/Forklift_Server/Motor.cpp
+1779310774 source:/home/sajan/Desktop/4699/Forklift_Server/Motor.cpp
 	<pigpio.h>
 	<iostream>
 	<thread>

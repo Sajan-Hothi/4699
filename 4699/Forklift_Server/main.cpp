@@ -11,19 +11,19 @@
 // ---------- MARKER IDs ----------
 #define PICKUP_ID_1      5
 #define PICKUP_ID_2     38
-#define PICKUP_ID_3     62
+#define PICKUP_ID_3     62 //62 actual
 #define DEPOSIT_ID_1   196
 #define DEPOSIT_ID_2   204 //203 actually
 
 // ---------- ALIGNMENT ----------
-#define CENTER_X       160      // frame centre, 320px wide
-#define CENTER_TOL      50      // normal driving tolerance
-#define PICKUP_TOL      8      // tighter tolerance before pickup
-#define DEPOSIT_TOL     14      // tighter tolerance before deposit
+#define CENTER_X       320    // frame centre, 320px wide
+#define CENTER_TOL      100      // normal driving tolerance
+#define PICKUP_TOL      16      // tighter tolerance before pickup
+#define DEPOSIT_TOL     28      // tighter tolerance before deposit
 
 // ---------- AREA THRESHOLDS ----------
-#define PICKUP_AREA_MIN   4000.0f
-#define DEPOSIT_AREA_MIN  1323.0f
+#define PICKUP_AREA_MIN   16000.0f
+#define DEPOSIT_AREA_MIN  5290.0f
 
 // ---------- TIMING (ms) ----------
 #define AUTO_ALIGN_MS       50
@@ -182,8 +182,8 @@ int main()
         std::cout << "Camera failed to open\n";
     } else {
         std::cout << "Camera opened\n";
-        cap.set(cv::CAP_PROP_FRAME_WIDTH,  320);
-        cap.set(cv::CAP_PROP_FRAME_HEIGHT, 240);
+        cap.set(cv::CAP_PROP_FRAME_WIDTH,  640);
+        cap.set(cv::CAP_PROP_FRAME_HEIGHT, 480);
     }
 
     // ---------- SERVERS ----------
@@ -413,7 +413,7 @@ if (deliveryTarget == nullptr) {
                         std::this_thread::sleep_for(std::chrono::milliseconds(2500));
                         motor.leftMotorPublic(1, 100);
                         motor.rightMotorPublic(-1, 100);
-                        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                        std::this_thread::sleep_for(std::chrono::milliseconds(200));
                         motor.stop();
     std::this_thread::sleep_for(std::chrono::milliseconds(AUTO_SETTLE_MS));
 }
@@ -542,21 +542,39 @@ if (deliveryTarget == nullptr) {
                     }
                 }
             }
-             // ---- DONE ----
-            else if (state == State::DONE) {
-                std::cout << "Auto: run complete, switching to manual\n";
 
-                mode  = Mode::MANUAL;
-                state = State::PICKUP;
+            // ---- DONE / TURN AROUND AND REPEAT ----
+else if (state == State::DONE) {
+    std::cout << "Auto: deposited, turning around to find next box\n";
 
-                lockedPickupId = -1;
-                pickupLostCount = 0;
-                pickupStableCount = 0;
+    motor.stop();
 
-                lockedDepositId = -1;
-                depositLostCount = 0;
-                depositStableCount = 0;
-            }
+    // Reset pickup lock
+    lockedPickupId = -1;
+    pickupLostCount = 0;
+    pickupStableCount = 0;
+
+    // Reset delivery lock
+    lockedDepositId = -1;
+    depositLostCount = 0;
+    depositStableCount = 0;
+
+    scan_count = 0;
+    scan_direction = true;
+
+    // Turn around after delivery
+    motor.leftMotorPublic(1, 70);
+    motor.rightMotorPublic(-1, 70);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1200));
+    motor.stop();
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(AUTO_SETTLE_MS));
+
+    // Stay in AUTO and look for another box
+    state = State::PICKUP;
+
+    std::cout << "Auto: state -> PICKUP, repeating auto cycle\n";
+}
         }
 
         // ================================================================
